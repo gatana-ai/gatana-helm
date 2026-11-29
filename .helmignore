@@ -1,0 +1,8 @@
+# Patterns to leave out of the packaged chart.
+# Helm stores the whole chart in each release Secret (1 MiB limit), so
+# the .git/ folder of this repo must never end up in the package.
+.git/
+.gitignore
+.github/
+.DS_Store
+*.tgz
