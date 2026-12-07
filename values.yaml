@@ -1,41 +1,27 @@
-# ──────────────────────────────────────────────────────────────────────────────
-# Gatana on-premise Helm values
-# ──────────────────────────────────────────────────────────────────────────────
-# This chart deploys a single-tenant Gatana installation suitable for GKE
-# with workload identity, Cloud SQL Postgres, and a GCS bucket for files.
+# Gatana Helm values for self-hosting
 #
-# Required overrides:
-#   - global.baseDomain
-#   - global.tenantId
-#   - postgres.host, postgres.user, postgres.password (or existingSecret)
-#   - storage.filesBucket, storage.functionsBucket (both, or neither to store files in the database)
-#   - serviceAccount.workloads.gkeAuthMethod  (skip|gke-native|workload-identity|static-json)
-#   - serviceAccount.workloads.{native|wif|staticJson} as appropriate (see below)
-#   - workloadNamespace
-#   - imagePullSecret (name of an in-cluster Secret of type docker-registry that has
-#                      pull access to ghcr.io/gatana/*)
-#   - licenseKey
-# ──────────────────────────────────────────────────────────────────────────────
+# Before you install, set these values for your installation.
+#   - global.baseDomain and global.tenantId
+#   - images.registry and, for private images, imagePullSecret
+#   - postgres.host, postgres.user, and either postgres.password or postgres.existingSecret
+#
+# Review workloadNamespace, storage, serviceAccount, and licenseKey for your installation.
 
 global:
   env: 'prod'
-  # The base domain. Tenants are served from `<tenantId>.<baseDomain>` (the
-  # tenant is always the leftmost subdomain). A wildcard DNS record + wildcard
-  # TLS cert for `*.<baseDomain>` is required.
+  # For tenant subdomains, configure a wildcard DNS record and TLS certificate
+  # for *.<baseDomain>.
   baseDomain: gatana.example.com
-  # The single tenant for this install. Visitors hitting the bare baseDomain
-  # are redirected to `<tenantId>.<baseDomain>`. Lower-case alphanumeric +
-  # dashes only.
+  # Gatana redirects requests for baseDomain to <tenantId>.<baseDomain>.
+  # Use only lowercase letters, digits, and hyphens.
   tenantId: app
-# Each image has its own tag. A blank tag will cause the chart
-# to refuse to render — pin or roll back individual components by overriding
-# `images.<component>.tag` at install time.
+
+# Helm requires a tag for each image it uses. Set images.<component>.tag to
+# pin or roll back a component.
 images:
   registry: THE_REGISTRY_URL_HERE_PROVIDED_BY_YOUR_GATANA_CONTACT
   pullPolicy: IfNotPresent
-  # Requires backend v1.47.3 or later to apply database migrations at startup.
-  # The chart has no separate migration step.
-  # Backend v1.47.7 and later also serve the web app. See frontend.enabled.
+  # Use v1.47.3 or later so the backend runs database migrations at startup.
   backend:
     repository: gatana
     tag: "v1.55.9"
@@ -60,128 +46,114 @@ images:
   hostedMcpServerNodeJs:
     repository: mcp-hosted
     tag: "v1.16.7"
-# Optional: name of a docker-registry secret in the release namespace.
-# Leave empty to skip (the default GHCR images are public).
+
+# Docker registry Secret for private images. Create it with the same name
+# in the release namespace and workloadNamespace.
 imagePullSecret: ""
 workloadNamespace: gatana-workloads
-workloads: # Optional: scheduling controls for spawned MCP server pods.
-  # RuntimeClass to apply to spawned MCP server pods (e.g. "kata", "gvisor").
+workloads:
+  # RuntimeClass for MCP server and Code Mode worker pods, such as kata or gvisor.
   # Leave empty to use the cluster default.
   runtimeClassName: ""
-  # Node label key used as a node-affinity requirement for spawned MCP pods
-  # (e.g. "extensions.talos.dev/kata-containers"). Leave empty to disable.
+  # Schedule MCP server and Code Mode worker pods only on nodes with this
+  # label key, such as extensions.talos.dev/kata-containers. Leave empty to skip this rule.
   nodeAffinityLabel: ""
-  # StorageClass backing persistent volumes for MCP servers that opt into
-  # storage. Leave empty to turn the feature off: the toggle then stays hidden
-  # in the UI. There is no safe default, so set it only when you have a class
-  # fit for an untrusted workload, and one that reclaims the volume when the
-  # claim is deleted. A class that retains leaks one volume per deleted server.
+  # Use a StorageClass suitable for untrusted workloads. The class must delete
+  # the volume when Kubernetes deletes its claim. Leave empty to hide the
+  # storage option in the app.
   storageClassName: ""
-  # Size of the volume each opted-in server receives. Only used when
-  # storageClassName is set. The class must allow this size.
+  # Volume size per server that enables storage. The StorageClass must allow this size.
   storageSize: "2Gi"
-  # Tailscale sidecar image, which gives an MCP server egress to its
-  # organization's tailnet. Leave empty to turn the feature off: the toggle then
-  # stays hidden in the UI. Set it only on a cluster whose admission policy lets
-  # a container named "tailscale" hold the NET_ADMIN capability, which the
-  # sidecar needs to bring up its tunnel. Elsewhere every server that opts in
-  # fails to start.
+  # Tailscale sidecar image for access to the organization's tailnet. Leave empty
+  # to hide the Tailscale option. The admission policy must allow NET_ADMIN for
+  # the tailscale container to open its tunnel. If the policy denies NET_ADMIN,
+  # servers that enable Tailscale fail to start.
   tailscaleImage: ""
-  # Memory limit of the Code Mode worker pod, as a Kubernetes quantity such as
-  # "2Gi". All Code Mode runs share this pod, and a run holds the tool results
-  # that it reads in memory. Leave empty for the backend default (1Gi). After a
-  # change, the next Code Mode call restarts the worker with the new limit.
+  # Code Mode worker memory limit as a Kubernetes quantity, such as 4Gi. Leave
+  # empty to use the backend default of 2Gi. All runs share the worker pod, and
+  # each run holds the tool results it reads in memory. The next Code Mode call
+  # restarts the worker if the memory limit changes.
   workerMemoryLimit: ""
-  enableStopIdleServers: false # Set true to enable automatic stopping of idle servers after a configurable timeout. Normally not used in on-prem installs.
-# Optional: GCP project, only used when running on GKE with Workload Identity
-# or GCP KMS. Leave empty for non-GCP installs.
+  enableStopIdleServers: false # Set to true to stop idle servers after the configured timeout.
+
 gcp:
+  # GCP project for Workload Identity, Cloud KMS, or Cloud Monitoring on GKE.
   projectId: ""
-# License key from Gatana. Empty: the free edition under the free self-hosting
-# terms.
+
+# Leave empty to use the free edition under the free self-hosting terms.
 licenseKey: ""
-# Without a license key, the backend can send the email address of each
-# organization and the superAdmins below to license.gatana.ai from day 50, so
-# Gatana can offer a license. True (the default): it sends nothing. False: it
-# sends them. With a license key, this value has no effect.
+
+# This setting applies to installations without a license key. Set it to false
+# to let Gatana offer a license. From day 50, the backend sends its version,
+# organization owner email addresses, and super-administrator email addresses
+# to license.gatana.ai. The default is to keep these reports off.
 optOutNoLicenseEmailShare: true
-# Emails granted the super-administrator flag at every backend start (the
-# platform-operations plane, above the tenant's own owner role). The chart
-# pairs each email with global.tenantId. Grant-only: removing an entry, or the
-# whole list, revokes nothing — revoking the flag is a direct database update.
-# A listed user that has not signed up yet is skipped with a warning and picked
-# up on a later start. These addresses are sent to Gatana only without a license
-# key and with optOutNoLicenseEmailShare: false.
+
+# At startup, the backend grants system-wide super-administrator access to these
+# users in global.tenantId. If a user has yet to sign up, the backend logs a warning
+# and checks again at the next start. To revoke access, remove the email address
+# from this list and clear the flag in the database.
 superAdmins: []
-# Audit retention in days: 0 keeps all records; otherwise, use at least 30.
-# Super-administrators can override this in Global Settings.
+
 auditLogs:
+  # Use 0 to keep all audit records, or a whole number of at least 30 days.
+  # A super-administrator can override this value in Global Settings.
   maxAgeDays: 180
-# ──────────────────────────────────────────────────────────────────────────────
-# Database
-# ──────────────────────────────────────────────────────────────────────────────
+
 postgres:
-  host: "" # e.g. 10.0.0.5  (Cloud SQL private IP)
+  host: "" # For example, the Cloud SQL private IP address 10.0.0.5.
   port: 5432
   database: gatana
   user: gatana
-  password: "" # set OR provide existingSecret with key 'password'
-  existingSecret: "" # optional: name of a Secret with key 'password'
-  useSsl: true # set true to connect to Postgres over SSL.
-  sslCa: "" # optional: PEM CA cert (public)
-  verifyHost: true # whether to verify the hostname on the Postgres SSL cert. Defaults to true; set to false to disable hostname verification (not recommended).
-# ──────────────────────────────────────────────────────────────────────────────
-# Object storage
-# ──────────────────────────────────────────────────────────────────────────────
+  password: "" # Set this value or existingSecret.
+  existingSecret: "" # Name of a Secret with a password key.
+  useSsl: true
+  sslCa: "" # Optional CA certificate in PEM format.
+  verifyHost: true # Keep true to verify the server hostname against its certificate.
+
 storage:
-  # 'gcs' (default) or 's3'. S3 covers AWS and S3-compatible stores (Ceph RGW, MinIO, ...).
-  # Only used when a bucket is set. Set both buckets or neither: with neither, the backend
-  # stores files in its database (at most 16 MB each) and the container keeps no state.
+  # Use gcs for Google Cloud Storage or s3 for AWS S3 or compatible stores such as
+  # Ceph RGW and MinIO. Set both bucket names to use object storage. Leave both
+  # empty to store files up to 16 MiB each in Postgres.
   provider: gcs
-  filesBucket: "" # e.g. gatana-files
-  functionsBucket: "" # e.g. gatana-functions
-  # Only read when provider is 's3'.
+  filesBucket: "" # For example, gatana-files.
+  functionsBucket: "" # For example, gatana-functions.
+  # These settings apply when provider is s3.
   s3:
-    region: "" # e.g. eu-central-1
-    endpoint: "" # custom endpoint for an S3-compatible store; empty means AWS S3
-    # Name of a Secret (keys: accessKeyId, secretAccessKey) for the backend's S3 client.
-    # Empty relies on ambient credentials (IRSA, node role).
+    region: "" # For example, eu-central-1.
+    endpoint: "" # Leave empty for AWS S3, or set the URL of an S3-compatible store.
+    # Backend S3 credentials. Set a Secret with the keys accessKeyId and
+    # secretAccessKey, or leave empty to use credentials from IRSA or the node role.
     credentialsSecret: ""
-    # Name of a Secret in the workloads namespace holding AWS_ACCESS_KEY_ID /
-    # AWS_SECRET_ACCESS_KEY for the file-download init containers. Empty relies on
-    # ambient credentials.
+    # Credentials for init containers that download files. Set a Secret in
+    # workloadNamespace with the keys AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY,
+    # or leave empty to use credentials from the environment.
     workloadCredentialsSecret: ""
-# ──────────────────────────────────────────────────────────────────────────────
-# Encryption
-# ──────────────────────────────────────────────────────────────────────────────
+
 kms:
-  # 'none' (default) stores customer-supplied credentials in plaintext in the DB.
-  # For envelope encryption with a managed key, set 'gcp' and provide kms.gcpKeyId,
-  # or 'aws' and provide kms.aws.keyId.
+  # With none, the database stores customer credentials in plain text. To use
+  # envelope encryption, set gcp and gcpKeyId, or set aws and aws.keyId.
   provider: none
   gcpKeyId: ""
-  # Only read when provider is 'aws'.
+  # These settings apply when provider is aws.
   aws:
-    # Key ARN, 'alias/<name>', or bare key ID. The backend needs
-    # kms:Encrypt and kms:Decrypt on it.
+    # Use a key ARN, alias/<name>, or key ID. The backend needs kms:Encrypt
+    # and kms:Decrypt on the key.
     keyId: ""
-    # Region holding the key. A full ARN names its own region, so this is only
-    # needed for an alias or a bare key ID.
+    # Set the key region for an alias or key ID. A full ARN includes it.
     region: ""
-    # Custom KMS endpoint (a VPC endpoint, LocalStack, ...). Empty means AWS KMS.
+    # Custom KMS URL, such as a VPC endpoint or LocalStack. Leave empty for AWS KMS.
     endpoint: ""
-    # Name of a Secret (keys: accessKeyId, secretAccessKey) for the backend's KMS
-    # client. Empty relies on ambient credentials (IRSA, EKS Pod Identity, node
-    # role). Set it when the ambient keys belong to something else, such as SES.
+    # Set a Secret with the keys accessKeyId and secretAccessKey if KMS needs
+    # separate credentials, for example if the default credentials are for SES.
+    # Leave empty to use credentials from IRSA, EKS Pod Identity, or the node role.
     credentialsSecret: ""
-# ──────────────────────────────────────────────────────────────────────────────
-# Email (optional). When omitted, password-reset and invite emails are disabled
-# and the operator must hand out the magic links printed in backend logs.
-# ──────────────────────────────────────────────────────────────────────────────
+
 email:
+  # With disabled, share password reset and invite links from the backend logs.
   provider: disabled # 'disabled' | 'smtp' | 'ses'
-  # Sender for smtp and ses, for example "Gatana <noreply@example.com>". Empty:
-  # Gatana <noreply@ + global.baseDomain>. With ses, AWS must accept this address.
+  # Sender for SMTP and SES, such as Gatana <noreply@example.com>. Leave empty
+  # to use Gatana <noreply@<baseDomain>>. For SES, use a sender that AWS accepts.
   from: ""
   smtp:
     host: ""
@@ -193,157 +165,144 @@ email:
     passwordSecretKey: ""
   ses:
     region: ""
-    # Static keys for the SES client. Set both or neither: the chart refuses a
-    # partial pair. Leave both empty on EKS Pod Identity, IRSA, or an instance
-    # role. The chart then sets no AWS_* credential variables at all, so the
-    # SDK credential chain falls through to the ambient provider.
+    # Set both keys for static SES credentials. Leave both empty to use
+    # credentials from EKS Pod Identity, IRSA, or an instance role.
     awsAccessKeyId: ""
     awsSecretAccessKey: ""
-# ──────────────────────────────────────────────────────────────────────────────
-# AI assistant (optional). When disabled, the assistant does not appear in the
-# UI at all.
-# ──────────────────────────────────────────────────────────────────────────────
+
 assistant:
-  # Set true to offer the in-app AI assistant. On its own this lets each
-  # organization bring its own OpenAI-compatible endpoint; fill in llm below to
-  # also provide a platform-wide default model.
+  # Set to true to show the assistant and let organizations use their own
+  # OpenAI-compatible endpoints.
   enabled: false
-  # Platform default model for organizations that do not bring their own
-  # endpoint. Set all three values or none. The chart refuses a partial set,
-  # because the backend silently reads it as "no platform model".
+  # To provide a default model for organizations without their own endpoint,
+  # set the endpoint, model, and API key together.
   llm:
-    baseUrl: "" # OpenAI-compatible endpoint, e.g. https://api.example.com/v1
-    model: "" # model name as the endpoint knows it
-    apiKey: "" # set OR provide apiKeySecret/apiKeySecretKey
-    apiKeySecret: "" # optional: name of an existing Secret holding the key
-    apiKeySecretKey: "" # key within apiKeySecret; required when it is set
-# ──────────────────────────────────────────────────────────────────────────────
-# Glama MCP registry (optional). With a key, the "add server" registry search
-# also shows remote servers listed on glama.ai next to the official MCP
-# registry. Without one, only the official registry is searched.
-# ──────────────────────────────────────────────────────────────────────────────
+    baseUrl: "" # OpenAI-compatible endpoint, such as https://api.example.com/v1.
+    model: "" # Model name at the endpoint.
+    apiKey: "" # Set this value or both Secret fields below.
+    apiKeySecret: "" # Name of an existing Secret.
+    apiKeySecretKey: "" # Key in apiKeySecret. Required when you set apiKeySecret.
+
+# Provide a key to include remote servers from glama.ai in the Add Server
+# search alongside the official MCP registry.
 glama:
-  apiKey: "" # set OR provide apiKeySecret/apiKeySecretKey
-  apiKeySecret: "" # optional: name of an existing Secret holding the key
-  apiKeySecretKey: "" # key within apiKeySecret; required when it is set
-# ──────────────────────────────────────────────────────────────────────────────
-# Service account / Workload Identity
-# ──────────────────────────────────────────────────────────────────────────────
+  apiKey: "" # Set this value or both Secret fields below.
+  apiKeySecret: "" # Name of an existing Secret.
+  apiKeySecretKey: "" # Key in apiKeySecret. Required when you set apiKeySecret.
+
 serviceAccount:
   backend:
-    # Needs: "Storage Object Admin" on buckets
-    # If kms.provider is gcp: KMS Encrypter/Decrypter on the KMS key 
+    # Grant Storage Object Admin on the buckets. If kms.provider is gcp, also
+    # grant KMS Encrypter/Decrypter on the key.
     name: gatana-backend
     gkeAuthMethod: "skip" # "skip" | "workload-identity" | "gke-native" | "static-json"
     native:
-      gkeServiceAccountName: "" # e.g. gatana-backend@my-project.iam.gserviceaccount.com
+      gkeServiceAccountName: "" # For example, gatana-backend@my-project.iam.gserviceaccount.com.
     wif:
       credentialsConfig: ""
     staticJson:
-      credentials: "" # Static JSON credentials for the GKE Service Account. Only used when gkeAuthMethod is "static-json".
-      credentialsSecret: "" # Kubernetes Secret with key "credentials.json"
+      credentials: "" # JSON credentials for the Google service account. Applies with static-json.
+      credentialsSecret: "" # Name of a Secret with a credentials.json key.
   workloads:
-    # Needs: "Storage Object Reader" on buckets
-    # If kms.provider is gcp: KMS Encrypter/Decrypter on the KMS key 
-    # WARNING: gke-native is NOT RECOMMENDED for the workload SA if you plan on running untrusted workloads, 
-    # as it requires providing the token to the entire pod, instead of just  the init containers which download from GCS.
+    # Grant Storage Object Reader on the buckets. If kms.provider is gcp, also
+    # grant KMS Encrypter/Decrypter on the key.
+    # Choose a different method for untrusted workloads. With gke-native,
+    # every container in the pod can get the workload token.
     name: gatana-workload
     gkeAuthMethod: "skip" # "skip" | "workload-identity" | "gke-native" | "static-json"
     native:
-      gkeServiceAccountName: "" # e.g. gatana-workloads@my-project.iam.gserviceaccount.com
+      gkeServiceAccountName: "" # For example, gatana-workloads@my-project.iam.gserviceaccount.com.
     wif:
       credentialsConfig: ""
     staticJson:
-      credentials: "" # Static JSON credentials for the GKE Service Account. Only used when gkeAuthMethod is "static-json".
-      credentialsSecret: "" # Kubernetes Secret with key "credentials.json"
-# ──────────────────────────────────────────────────────────────────────────────
-# Component sizing / replicas
-# ──────────────────────────────────────────────────────────────────────────────
+      credentials: "" # JSON credentials for the Google service account. Applies with static-json.
+      credentialsSecret: "" # Name of a Secret with a credentials.json key.
+
 backend:
   replicas: 1
   resources:
     requests: {memory: "512Mi", cpu: "100m"}
     limits: {memory: "1Gi", cpu: "2000m"}
-  # Optional extra env vars (list of {name, value} or {name, valueFrom})
   extraVolumes: []
   extraVolumeMounts: []
+  # Custom environment variables. Each entry needs name and either value or valueFrom.
   extraEnv: []
+
 frontend:
-  # Backend v1.47.7 and later can serve the web app without frontend pods.
-  # auto: Run frontend pods for backends before v1.47.7 or tags without a
-  #       version (for example, latest or a digest).
-  # true: Always run frontend pods and route web app requests to them.
-  # false: Route web app requests to the backend. Requires v1.47.7 or later.
+  # Choose how Gatana serves the web app.
+  # - auto runs frontend pods for backend versions before v1.47.7 or tags without a version.
+  # - true runs frontend pods and sends web app requests to them.
+  # - false sends web app requests to the backend. Use backend v1.47.7 or later.
   enabled: auto
   replicas: 2
   resources:
     requests: {memory: "32Mi", cpu: "10m"}
     limits: {memory: "128Mi", cpu: "100m"}
+
 docs:
   enabled: true
   replicas: 1
   resources:
     requests: {memory: "32Mi", cpu: "10m"}
     limits: {memory: "128Mi", cpu: "100m"}
-vscode: # Enables: the "VS Code in the browser" for editing "runnable code" servers in the gateway
+
+vscode: # Run VS Code in the browser to edit Runnable Code servers.
   enabled: true
   replicas: 1
   resources:
     requests: {memory: "32Mi", cpu: "10m"}
     limits: {memory: "128Mi", cpu: "100m"}
-webFetcher: # Enables: the "web fetching" tools in the Gateway
+
+webFetcher: # Provides the gateway's web fetching tools.
   replicas: 1
   resources:
     requests: {memory: "64Mi", cpu: "10m"}
     limits: {memory: "256Mi", cpu: "400m"}
-embeddingService: # Optional: Enabled semantic search on compressed tool results
+
+embeddingService: # Provides semantic search on compressed tool results.
   enabled: false
   replicas: 1
   resources:
     requests: {memory: "1400Mi", cpu: "250m"}
     limits: {memory: "2Gi", cpu: "2000m"}
-  # Persistent volume for cached Hugging Face model weights (model download cache).
+  # Persistent volume for the Hugging Face model cache.
   persistence:
     enabled: true
-    storageClassName: "standard-rwo" # GKE default; use "standard" for regional, "" for cluster default
+    storageClassName: "standard-rwo" # On GKE, use standard for regional storage. An empty value uses the cluster default.
     size: "2Gi"
+
 gateway:
-  # Required. Single nginx pod (or more) that for single-point-of entry for HTTP requests
-  # / docs and is the target of the chart's Ingress.
+  # Required nginx gateway for HTTP requests to the app and docs.
+  # Point your Ingress at its Service.
   replicas: 2
   image:
     repository: nginx/nginx-unprivileged
-    # An exact nginx version. A node pulls a tag one time, so a floating tag
-    # such as 1.31-alpine does not bring later fixes to that node.
+    # Pin an exact nginx version. With IfNotPresent, a node can keep using
+    # a cached image after a floating tag moves to a newer version.
     tag: "1.31.9-alpine"
-    pullPolicy: "" # falls back to images.pullPolicy
+    pullPolicy: "" # Leave empty to use images.pullPolicy.
   clientMaxBodySize: "50m"
   resources:
     requests: {memory: "32Mi", cpu: "10m"}
     limits: {memory: "128Mi", cpu: "250m"}
-# ──────────────────────────────────────────────────────────────────────────────
-# Gateway API (alternative to Ingress)
-# ──────────────────────────────────────────────────────────────────────────────
-# When enabled, an HTTPRoute is created that targets the in-cluster nginx
-# gateway Service.
+
+# As an alternative to Ingress, create an HTTPRoute to the nginx gateway Service.
 gatewayApi:
   enabled: false
-  # parentRefs of the HTTPRoute. Required when gateway.create is false.
-  # Each entry follows the Gateway API ParentReference schema.
-  # Example:
+  # Set parentRefs to attach the HTTPRoute to an existing Gateway when
+  # gateway.create is false. Use the Gateway API ParentReference format.
   #   parentRefs:
   #     - name: external-gateway
   #       namespace: gateway-system
   #       sectionName: https
   parentRefs: []
   gateway:
-    # If true, render a Gateway resource in this release's namespace and
-    # have the HTTPRoute attach to it. parentRefs above is then ignored.
+    # Set to true to create a Gateway in the release namespace and attach
+    # the HTTPRoute to it. Helm then ignores gatewayApi.parentRefs.
     create: false
     gatewayClassName: ""
     annotations: {}
-    # Listeners follow the Gateway API Listener schema. Customize for HTTPS,
-    # cert references, allowedRoutes, etc.
+    # Use the Gateway API Listener format to set TLS and allowed routes.
     listeners:
       - name: https
         port: 443
@@ -360,55 +319,41 @@ gatewayApi:
     addresses: []
   httpRoute:
     annotations: {}
-  # Optional: HTTPRoute that 301-redirects plain HTTP traffic to
-  # HTTPS. It must attach to a parent listener that speaks HTTP (port 80).
+  # Optional route from HTTP to HTTPS. Attach it to an HTTP listener.
   httpsRedirect:
     enabled: false
     statusCode: 301
-    # Optional: when auto-attaching to the created Gateway, the listener
-    # section name to bind to (must exist in gateway.listeners above).
+    # Name of the HTTP listener in gateway.listeners for the Gateway created by this chart.
     sectionName: "http"
-    # Explicit parentRefs. Overrides the auto-attach behavior above.
-    # Example:
+    # Explicit parentRefs take priority over sectionName.
     #   parentRefs:
     #     - name: external-gateway
     #       namespace: gateway-system
     #       sectionName: http
     parentRefs: []
     annotations: {}
-# ──────────────────────────────────────────────────────────────────────────────
-# Misc
-# ──────────────────────────────────────────────────────────────────────────────
+
 podSecurityContext:
   seccompProfile:
     type: RuntimeDefault
-# ──────────────────────────────────────────────────────────────────────────────
-# Network policy
-# ──────────────────────────────────────────────────────────────────────────────
+
 networkPolicy:
-  # Set true to render the networking.k8s.io/v1/NetworkPolicy resources.
   enabled: false
-  # CIDRs treated as "internal" for the purposes of the world/internet egress
-  # rule. Egress to anything *outside* these ranges is allowed; egress to
-  # anything *inside* them is denied. Make sure this list covers your cluster
-  # pod and service CIDRs as well as any private LB / API server ranges.
-  # Defaults are RFC1918.
+  # The workload internet egress rule excludes these CIDRs. Include pod and
+  # service CIDRs, private load balancers, and private API servers. The defaults
+  # are the RFC 1918 private address ranges.
   internalCidrs:
     - "10.0.0.0/8"
     - "172.16.0.0/12"
     - "192.168.0.0/16"
-  # Optional CIDRs of the Kubernetes API server. When set, the main namespace
-  # is allowed to reach these on TCP/443. Leave empty if the API server is
-  # already covered by the internet egress rule (i.e. it has a public IP).
+  # Unused by this chart.
   apiServerCidrs: []
-# ──────────────────────────────────────────────────────────────────────────────
-# Prometheus
-# ──────────────────────────────────────────────────────────────────────────────
+
 prometheusMetrics:
-  # Enables: displaying CPU + Memory usage for workloads in the UI
+  # Set to true to show workload CPU and memory use in the app.
   enabled: false
   prometheusUrl: "http://kube-prometheus-stack-prometheus.monitoring.svc.cluster.local:9090"
   gcpCloudMonitoring:
-    enable: false # If you are using GKE built-in monitoring with Cloud Monitoring, set this to true
+    enable: false # Set to true to use GKE managed collection with Cloud Monitoring.
     serviceAccountName: "prometheus-frontend"
-    gkeServiceAccountName: "" # e.g. gke-prometheus-frontend@my-project.iam.gserviceaccount.com
+    gkeServiceAccountName: "" # For example, gke-prometheus-frontend@my-project.iam.gserviceaccount.com.
