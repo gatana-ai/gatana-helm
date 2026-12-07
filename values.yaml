@@ -15,7 +15,6 @@ global:
   # Gatana redirects requests for baseDomain to <tenantId>.<baseDomain>.
   # Use only lowercase letters, digits, and hyphens.
   tenantId: app
-
 # Helm requires a tag for each image it uses. Set images.<component>.tag to
 # pin or roll back a component.
 images:
@@ -24,13 +23,13 @@ images:
   # Use v1.47.3 or later so the backend runs database migrations at startup.
   backend:
     repository: gatana
-    tag: "v1.55.9"
+    tag: "v1.55.12"
   frontend:
     repository: gatana-frontend
     tag: "v1.47.5"
   docs:
     repository: gatana-docs
-    tag: "v1.13.69"
+    tag: "v1.13.71"
   vscode:
     repository: vscode
     tag: "1.0.0"
@@ -46,7 +45,6 @@ images:
   hostedMcpServerNodeJs:
     repository: mcp-hosted
     tag: "v1.16.7"
-
 # Docker registry Secret for private images. Create it with the same name
 # in the release namespace and workloadNamespace.
 imagePullSecret: ""
@@ -75,31 +73,25 @@ workloads:
   # restarts the worker if the memory limit changes.
   workerMemoryLimit: ""
   enableStopIdleServers: false # Set to true to stop idle servers after the configured timeout.
-
 gcp:
   # GCP project for Workload Identity, Cloud KMS, or Cloud Monitoring on GKE.
   projectId: ""
-
 # Leave empty to use the free edition under the free self-hosting terms.
 licenseKey: ""
-
 # This setting applies to installations without a license key. Set it to false
 # to let Gatana offer a license. From day 50, the backend sends its version,
 # organization owner email addresses, and super-administrator email addresses
 # to license.gatana.ai. The default is to keep these reports off.
 optOutNoLicenseEmailShare: true
-
 # At startup, the backend grants system-wide super-administrator access to these
 # users in global.tenantId. If a user has yet to sign up, the backend logs a warning
 # and checks again at the next start. To revoke access, remove the email address
 # from this list and clear the flag in the database.
 superAdmins: []
-
 auditLogs:
   # Use 0 to keep all audit records, or a whole number of at least 30 days.
   # A super-administrator can override this value in Global Settings.
   maxAgeDays: 180
-
 postgres:
   host: "" # For example, the Cloud SQL private IP address 10.0.0.5.
   port: 5432
@@ -110,7 +102,6 @@ postgres:
   useSsl: true
   sslCa: "" # Optional CA certificate in PEM format.
   verifyHost: true # Keep true to verify the server hostname against its certificate.
-
 storage:
   # Use gcs for Google Cloud Storage or s3 for AWS S3 or compatible stores such as
   # Ceph RGW and MinIO. Set both bucket names to use object storage. Leave both
@@ -129,7 +120,6 @@ storage:
     # workloadNamespace with the keys AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY,
     # or leave empty to use credentials from the environment.
     workloadCredentialsSecret: ""
-
 kms:
   # With none, the database stores customer credentials in plain text. To use
   # envelope encryption, set gcp and gcpKeyId, or set aws and aws.keyId.
@@ -148,7 +138,6 @@ kms:
     # separate credentials, for example if the default credentials are for SES.
     # Leave empty to use credentials from IRSA, EKS Pod Identity, or the node role.
     credentialsSecret: ""
-
 email:
   # With disabled, share password reset and invite links from the backend logs.
   provider: disabled # 'disabled' | 'smtp' | 'ses'
@@ -169,7 +158,6 @@ email:
     # credentials from EKS Pod Identity, IRSA, or an instance role.
     awsAccessKeyId: ""
     awsSecretAccessKey: ""
-
 assistant:
   # Set to true to show the assistant and let organizations use their own
   # OpenAI-compatible endpoints.
@@ -182,14 +170,12 @@ assistant:
     apiKey: "" # Set this value or both Secret fields below.
     apiKeySecret: "" # Name of an existing Secret.
     apiKeySecretKey: "" # Key in apiKeySecret. Required when you set apiKeySecret.
-
 # Provide a key to include remote servers from glama.ai in the Add Server
 # search alongside the official MCP registry.
 glama:
   apiKey: "" # Set this value or both Secret fields below.
   apiKeySecret: "" # Name of an existing Secret.
   apiKeySecretKey: "" # Key in apiKeySecret. Required when you set apiKeySecret.
-
 serviceAccount:
   backend:
     # Grant Storage Object Admin on the buckets. If kms.provider is gcp, also
@@ -217,7 +203,6 @@ serviceAccount:
     staticJson:
       credentials: "" # JSON credentials for the Google service account. Applies with static-json.
       credentialsSecret: "" # Name of a Secret with a credentials.json key.
-
 backend:
   replicas: 1
   resources:
@@ -227,7 +212,6 @@ backend:
   extraVolumeMounts: []
   # Custom environment variables. Each entry needs name and either value or valueFrom.
   extraEnv: []
-
 frontend:
   # Choose how Gatana serves the web app.
   # - auto runs frontend pods for backend versions before v1.47.7 or tags without a version.
@@ -238,27 +222,23 @@ frontend:
   resources:
     requests: {memory: "32Mi", cpu: "10m"}
     limits: {memory: "128Mi", cpu: "100m"}
-
 docs:
   enabled: true
   replicas: 1
   resources:
     requests: {memory: "32Mi", cpu: "10m"}
     limits: {memory: "128Mi", cpu: "100m"}
-
 vscode: # Run VS Code in the browser to edit Runnable Code servers.
   enabled: true
   replicas: 1
   resources:
     requests: {memory: "32Mi", cpu: "10m"}
     limits: {memory: "128Mi", cpu: "100m"}
-
 webFetcher: # Provides the gateway's web fetching tools.
   replicas: 1
   resources:
     requests: {memory: "64Mi", cpu: "10m"}
     limits: {memory: "256Mi", cpu: "400m"}
-
 embeddingService: # Provides semantic search on compressed tool results.
   enabled: false
   replicas: 1
@@ -270,7 +250,6 @@ embeddingService: # Provides semantic search on compressed tool results.
     enabled: true
     storageClassName: "standard-rwo" # On GKE, use standard for regional storage. An empty value uses the cluster default.
     size: "2Gi"
-
 gateway:
   # Required nginx gateway for HTTP requests to the app and docs.
   # Point your Ingress at its Service.
@@ -285,7 +264,6 @@ gateway:
   resources:
     requests: {memory: "32Mi", cpu: "10m"}
     limits: {memory: "128Mi", cpu: "250m"}
-
 # As an alternative to Ingress, create an HTTPRoute to the nginx gateway Service.
 gatewayApi:
   enabled: false
@@ -332,11 +310,9 @@ gatewayApi:
     #       sectionName: http
     parentRefs: []
     annotations: {}
-
 podSecurityContext:
   seccompProfile:
     type: RuntimeDefault
-
 networkPolicy:
   enabled: false
   # The workload internet egress rule excludes these CIDRs. Include pod and
@@ -348,7 +324,6 @@ networkPolicy:
     - "192.168.0.0/16"
   # Unused by this chart.
   apiServerCidrs: []
-
 prometheusMetrics:
   # Set to true to show workload CPU and memory use in the app.
   enabled: false
