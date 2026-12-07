@@ -87,6 +87,11 @@ workloads: # Optional: scheduling controls for spawned MCP server pods.
   # sidecar needs to bring up its tunnel. Elsewhere every server that opts in
   # fails to start.
   tailscaleImage: ""
+  # Memory limit of the Code Mode worker pod, as a Kubernetes quantity such as
+  # "2Gi". All Code Mode runs share this pod, and a run holds the tool results
+  # that it reads in memory. Leave empty for the backend default (1Gi). After a
+  # change, the next Code Mode call restarts the worker with the new limit.
+  workerMemoryLimit: ""
   enableStopIdleServers: false # Set true to enable automatic stopping of idle servers after a configurable timeout. Normally not used in on-prem installs.
 # Optional: GCP project, only used when running on GKE with Workload Identity
 # or GCP KMS. Leave empty for non-GCP installs.
@@ -258,7 +263,7 @@ backend:
   replicas: 1
   resources:
     requests: {memory: "512Mi", cpu: "100m"}
-    limits: {memory: "1Gi", cpu: "1000m"}
+    limits: {memory: "1Gi", cpu: "2000m"}
   # Optional extra env vars (list of {name, value} or {name, valueFrom})
   extraVolumes: []
   extraVolumeMounts: []

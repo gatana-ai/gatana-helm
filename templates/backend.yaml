@@ -195,6 +195,10 @@ spec:
             - name: WORKLOAD_TAILSCALE_IMAGE
               value: {{ .Values.workloads.tailscaleImage | quote }}
             {{- end }}
+            {{- if .Values.workloads.workerMemoryLimit }}
+            - name: WORKLOAD_WORKER_MEMORY_LIMIT
+              value: {{ .Values.workloads.workerMemoryLimit | quote }}
+            {{- end }}
             {{- if eq .Values.workloads.enableStopIdleServers false }}
             - name: ENABLE_STOP_IDLE_SERVERS
               value: "false"
