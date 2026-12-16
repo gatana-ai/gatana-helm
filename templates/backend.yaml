@@ -405,10 +405,15 @@ spec:
           readinessProbe:
             httpGet: { path: /api/v1/health, port: 3500 }
             periodSeconds: 10
+            # Allow more time under high CPU load. Failed checks can shift traffic
+            # to other pods or leave the Service with no ready pods.
+            timeoutSeconds: 5
             failureThreshold: 3
           livenessProbe:
             httpGet: { path: /api/v1/health, port: 3500, httpHeaders: [{ name: X-Gatana-Probe, value: live }] }
             periodSeconds: 30
+            # Allow more time under high CPU load. A restart closes the pod's open MCP streams.
+            timeoutSeconds: 5
             failureThreshold: 3
 ---
 apiVersion: v1
