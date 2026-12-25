@@ -29,7 +29,7 @@ images:
     tag: "v1.47.5"
   docs:
     repository: gatana-docs
-    tag: "v1.13.71"
+    tag: "v1.13.72"
   vscode:
     repository: vscode
     tag: "1.0.0"
