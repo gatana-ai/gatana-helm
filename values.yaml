@@ -88,6 +88,14 @@ optOutNoLicenseEmailShare: true
 # and checks again at the next start. To revoke access, remove the email address
 # from this list and clear the flag in the database.
 superAdmins: []
+cimd:
+  # Set this to false if the backend cannot connect directly to client hosts
+  # such as claude.ai or vscode.dev over HTTPS. Claude Code, VS Code, and Claude
+  # then register themselves. This disables enterprise-managed authorization
+  # (Auto-connect in Claude).
+  # By default, these clients use a client ID metadata document (CIMD) URL as
+  # their client ID. The backend downloads the document from that URL.
+  enabled: true
 auditLogs:
   # Use 0 to keep all audit records, or a whole number of at least 30 days.
   # A super-administrator can override this value in Global Settings.
