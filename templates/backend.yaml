@@ -203,6 +203,10 @@ spec:
             - name: ENABLE_STOP_IDLE_SERVERS
               value: "false"
             {{- end }}
+            {{- if eq (toString (.Values.cimd | default dict).enabled) "false" }}
+            - name: CIMD_ENABLED
+              value: "false"
+            {{- end }}
             {{- if hasKey (.Values.auditLogs | default dict) "maxAgeDays" }}
             - name: AUDIT_LOG_MAX_AGE_DAYS
               value: {{ .Values.auditLogs.maxAgeDays | quote }}
