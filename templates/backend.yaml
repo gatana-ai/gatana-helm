@@ -207,6 +207,10 @@ spec:
             - name: CIMD_ENABLED
               value: "false"
             {{- end }}
+            {{- if eq (toString .Values.disableSignup) "true" }}
+            - name: DISABLE_SIGNUP
+              value: "true"
+            {{- end }}
             {{- if hasKey (.Values.auditLogs | default dict) "maxAgeDays" }}
             - name: AUDIT_LOG_MAX_AGE_DAYS
               value: {{ .Values.auditLogs.maxAgeDays | quote }}
