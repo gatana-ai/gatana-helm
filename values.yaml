@@ -88,6 +88,13 @@ optOutNoLicenseEmailShare: true
 # and checks again at the next start. To revoke access, remove the email address
 # from this list and clear the flag in the database.
 superAdmins: []
+# Create the first organization before you set this to true. Super-administrators
+# must belong to an existing organization.
+# When true, only super-administrators can create organizations. In single-tenant
+# mode, the setup guide can still create the organization. This setting
+# blocks sign-up on the web and in the CLI. It also prevents users from starting
+# a playground or converting one to an organization.
+disableSignup: false
 cimd:
   # Set this to false if the backend cannot connect directly to client hosts
   # such as claude.ai or vscode.dev over HTTPS. Claude Code, VS Code, and Claude
