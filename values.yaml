@@ -23,7 +23,7 @@ images:
   # Use v1.47.3 or later so the backend runs database migrations at startup.
   backend:
     repository: gatana
-    tag: "v1.57.0"
+    tag: "v1.57.3"
   frontend:
     repository: gatana-frontend
     tag: "v1.47.5"
