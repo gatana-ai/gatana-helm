@@ -90,7 +90,8 @@ optOutNoLicenseEmailShare: true
 superAdmins: []
 # Create the first organization before you set this to true. Super-administrators
 # must belong to an existing organization.
-# When true, only super-administrators can create organizations. This setting
+# When true, only super-administrators can create organizations. In single-tenant
+# mode, the setup guide can still create the organization. This setting
 # blocks sign-up on the web and in the CLI. It also prevents users from starting
 # a playground or converting one to an organization.
 disableSignup: false
