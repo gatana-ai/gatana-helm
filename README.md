@@ -19,7 +19,9 @@ helm install gatana oci://ghcr.io/gatana-ai/charts/gatana \
   --namespace gatana \
   -f values.yaml
 
-# 5. Create the first tenant + admin user via the sign-up form
+# 5. Create the first tenant + admin user via the sign-up form.
+#    The form uses the ID from global.tenantId. After this, sign-up is
+#    disabled (disableSignup in values.yaml).
 open https://gatana.your-corp.com/signup
 ```
 

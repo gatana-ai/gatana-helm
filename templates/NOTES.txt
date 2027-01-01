@@ -12,8 +12,10 @@ Gatana {{ .Chart.AppVersion }} installed in namespace "{{ .Release.Namespace }}"
 
 3. Create tenant
 {{- if eq (toString .Values.disableSignup) "true" }}
-   Sign-up is disabled. Ask a super-administrator to create the organization
-   in the app.
+   Sign-up is disabled (disableSignup: true). A new installation still accepts
+   one sign-up. Open https://{{ .Values.global.baseDomain }}/signup and create
+   the organization with the ID "{{ .Values.global.tenantId }}". After that, only a
+   super-administrator can create an organization, in the app.
 {{- else }}
    Open https://{{ .Values.global.baseDomain }}/signup and complete the sign-up
    form. The tenant slug you choose becomes your subdomain
